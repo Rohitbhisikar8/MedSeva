@@ -1,0 +1,111 @@
+{
+  "info": {
+    "name": "Med Seva Marketplace API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Role-based API collection for the Med Seva hyperlocal pharmacy marketplace."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "storeId", "value": "" },
+    { "key": "inventoryId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "riderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login demo customer",
+          "event": [{ "listen": "test", "script": { "exec": ["const json = pm.response.json();", "if (json.data && json.data.token) pm.collectionVariables.set('token', json.data.token);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@medseva.in\",\n  \"password\": \"password123\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Current user",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "Discover",
+      "item": [
+        {
+          "name": "Search medicines by salt",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines?pincode=560102&q=paracetamol" }
+        },
+        {
+          "name": "Women's wellness",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/medicines?category=Women%27s%20Health%20%26%20Wellness" }
+        },
+        {
+          "name": "Nearby verified stores",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/stores?pincode=560102" }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Place order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"items\": [{\n    \"inventoryId\": \"{{inventoryId}}\",\n    \"quantity\": 2\n  }],\n  \"delivery\": {\n    \"name\": \"Aarav Sharma\",\n    \"phone\": \"9000000002\",\n    \"addressLine\": \"42, 14th Cross, HSR Layout\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560102\"\n  },\n  \"paymentMethod\": \"COD\"\n}" },
+            "url": "{{baseUrl}}/api/orders"
+          }
+        },
+        {
+          "name": "List my orders",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/orders" }
+        },
+        {
+          "name": "Advance order",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "raw", "raw": "{\"action\": \"ACCEPT\"}" },
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/advance"
+          }
+        },
+        {
+          "name": "Assign online rider",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/assign"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Overview",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/admin/overview" }
+        },
+        {
+          "name": "Verification queue",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/admin/verifications" }
+        },
+        {
+          "name": "Reroute order",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"storeId\": \"{{storeId}}\"\n}" },
+            "url": "{{baseUrl}}/api/admin/orders"
+          }
+        }
+      ]
+    }
+  ]
+}
