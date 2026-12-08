@@ -66,13 +66,22 @@ const categoryCards = [
 
 type StorefrontProps = { initialQuery?: string; initialCategory?: string };
 
+function getInitialPincode() {
+  if (typeof window === "undefined") return "560102";
+  try {
+    return window.localStorage.getItem("medseva_pincode") || "560102";
+  } catch {
+    return "560102";
+  }
+}
+
 export function Storefront({
   initialQuery = "",
   initialCategory = "All",
 }: StorefrontProps) {
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
-  const [pincode, setPincode] = useState("560102");
+  const [pincode, setPincode] = useState(getInitialPincode);
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<StoreType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,12 +89,11 @@ export function Storefront({
   const { notify } = useToast();
 
   useEffect(() => {
-    const saved = localStorage.getItem("medseva_pincode");
-    if (saved) setPincode(saved);
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem("medseva_pincode", pincode);
+    try {
+      window.localStorage.setItem("medseva_pincode", pincode);
+    } catch {
+      // Ignore storage write errors
+    }
   }, [pincode]);
 
   useEffect(() => {

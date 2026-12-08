@@ -77,6 +77,19 @@ export function AdminDashboard({ name }: { name: string }) {
   });
   const { notify } = useToast();
 
+  const applyAdminData = useCallback(
+    (
+      overviewData: Overview,
+      verificationData: VerificationData,
+      orderData: Order[],
+    ) => {
+      setOverview(overviewData);
+      setVerifications(verificationData);
+      setOrders(orderData);
+    },
+    [],
+  );
+
   const load = useCallback(async () => {
     try {
       const [overviewData, verificationData, orderData] = await Promise.all([
@@ -84,9 +97,7 @@ export function AdminDashboard({ name }: { name: string }) {
         api<VerificationData>("/api/admin/verifications"),
         api<Order[]>("/api/orders"),
       ]);
-      setOverview(overviewData);
-      setVerifications(verificationData);
-      setOrders(orderData);
+      applyAdminData(overviewData, verificationData, orderData);
     } catch (caught) {
       notify(
         caught instanceof Error
@@ -97,13 +108,47 @@ export function AdminDashboard({ name }: { name: string }) {
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [applyAdminData, notify]);
 
   useEffect(() => {
-    void load();
-    const interval = window.setInterval(() => void load(), 20000);
-    return () => window.clearInterval(interval);
-  }, [load]);
+    let active = true;
+
+    async function pollAdminConsole() {
+      try {
+        const [overviewData, verificationData, orderData] = await Promise.all([
+          api<Overview>("/api/admin/overview"),
+          api<VerificationData>("/api/admin/verifications"),
+          api<Order[]>("/api/orders"),
+        ]);
+        if (active) {
+          applyAdminData(overviewData, verificationData, orderData);
+        }
+      } catch (caught) {
+        if (active) {
+          notify(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load admin console.",
+            "error",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void pollAdminConsole();
+    const interval = window.setInterval(() => {
+      void pollAdminConsole();
+    }, 20000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [applyAdminData, notify]);
 
   async function verification(
     kind: "STORE" | "RIDER",

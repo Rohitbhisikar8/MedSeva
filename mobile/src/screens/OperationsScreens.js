@@ -28,7 +28,24 @@ export function InventoryScreen() {
   const [drafts, setDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => { try { const data = await api("/api/stores/inventory"); setInventory(data); setDrafts(Object.fromEntries(data.map((row) => [row.inventory.id, { stockQty: String(row.inventory.stockQty), price: row.inventory.price }]))); } catch (error) { Alert.alert("Inventory", error.message); } finally { setLoading(false); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    async function fetchInventory() {
+      try {
+        const data = await api("/api/stores/inventory");
+        if (active) {
+          setInventory(data);
+          setDrafts(Object.fromEntries(data.map((row) => [row.inventory.id, { stockQty: String(row.inventory.stockQty), price: row.inventory.price }])));
+        }
+      } catch (error) {
+        if (active) Alert.alert("Inventory", error.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void fetchInventory();
+    return () => { active = false; };
+  }, []);
   async function save(row) { const draft = drafts[row.inventory.id]; try { await api("/api/stores/inventory", { method: "PATCH", body: JSON.stringify({ inventoryId: row.inventory.id, stockQty: Number(draft.stockQty), price: Number(draft.price), prescriptionRequired: row.inventory.prescriptionRequired }) }); Alert.alert("Saved", `${row.medicine.name} updated.`); await load(); } catch (error) { Alert.alert("Save failed", error.message); } }
   if (loading) return <Loading />;
   return <Screen><SectionTitle title="Store inventory" subtitle="Your stock and prices are visible to customers" />{inventory.map((row) => <Card key={row.inventory.id}><View style={{ flexDirection: "row" }}><View style={{ flex: 1 }}><Text style={{ fontWeight: "800", color: colors.navy }}>{row.medicine.name}</Text><Text style={{ fontSize: 10, color: colors.muted, marginTop: 3 }}>{row.medicine.packSize}</Text></View>{row.inventory.prescriptionRequired && <Badge tone="red">Rx</Badge>}</View><View style={{ flexDirection: "row", gap: 8, marginTop: 12, alignItems: "flex-end" }}><View style={{ flex: 1 }}><Text style={{ fontSize: 10, color: colors.muted, marginBottom: 4 }}>Stock qty</Text><Input keyboardType="number-pad" value={drafts[row.inventory.id]?.stockQty} onChangeText={(value) => setDrafts((current) => ({ ...current, [row.inventory.id]: { ...current[row.inventory.id], stockQty: value } }))} /></View><View style={{ flex: 1 }}><Text style={{ fontSize: 10, color: colors.muted, marginBottom: 4 }}>Price ₹</Text><Input keyboardType="decimal-pad" value={drafts[row.inventory.id]?.price} onChangeText={(value) => setDrafts((current) => ({ ...current, [row.inventory.id]: { ...current[row.inventory.id], price: value } }))} /></View><Button small title="Save" onPress={() => save(row)} /></View></Card>)}</Screen>;
@@ -37,7 +54,13 @@ export function InventoryScreen() {
 export function PharmacyStoreScreen() {
   const [store, setStore] = useState(null);
   const { user, logout } = useAuth();
-  useEffect(() => { api("/api/stores/me").then(setStore).catch((error) => Alert.alert("Store", error.message)); }, []);
+  useEffect(() => {
+    let active = true;
+    api("/api/stores/me")
+      .then((data) => { if (active) setStore(data); })
+      .catch((error) => { if (active) Alert.alert("Store", error.message); });
+    return () => { active = false; };
+  }, []);
   async function toggleOpen() { try { const updated = await api("/api/stores/me", { method: "PATCH", body: JSON.stringify({ isOpen: !store.isOpen }) }); setStore(updated); } catch (error) { Alert.alert("Update failed", error.message); } }
   if (!store) return <Loading />;
   return <Screen><SectionTitle title="Store profile" subtitle={user.fullName} /><Card><View style={{ flexDirection: "row", justifyContent: "space-between" }}><View style={{ flex: 1 }}><Text style={{ fontSize: 19, fontWeight: "900", color: colors.navy }}>{store.name}</Text><Text style={{ color: colors.muted, marginTop: 5, fontSize: 12 }}>{store.addressLine}, {store.city}</Text></View><Badge tone={store.status === "VERIFIED" ? "green" : "amber"}>{store.status}</Badge></View><Text style={{ marginTop: 13, color: colors.muted, fontSize: 12 }}>License: {store.licenseNumber}</Text><Text style={{ marginTop: 5, color: colors.muted, fontSize: 12 }}>Hours: {store.openingTime}–{store.closingTime} · ETA {store.etaMinutes} min</Text><View style={{ marginTop: 15 }}><Button title={store.isOpen ? "Accepting orders · Tap to close" : "Store closed · Tap to open"} variant={store.isOpen ? "green" : "secondary"} onPress={toggleOpen} /></View></Card><Button title="Sign out" variant="secondary" icon="log-out-outline" onPress={logout} /></Screen>;
@@ -58,7 +81,22 @@ export function AdminOverviewScreen() {
   const [overview, setOverview] = useState(null);
   const [verifications, setVerifications] = useState(null);
   const load = useCallback(async () => { try { const [overviewData, verificationData] = await Promise.all([api("/api/admin/overview"), api("/api/admin/verifications")]); setOverview(overviewData); setVerifications(verificationData); } catch (error) { Alert.alert("Admin", error.message); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    async function fetchAdmin() {
+      try {
+        const [overviewData, verificationData] = await Promise.all([api("/api/admin/overview"), api("/api/admin/verifications")]);
+        if (active) {
+          setOverview(overviewData);
+          setVerifications(verificationData);
+        }
+      } catch (error) {
+        if (active) Alert.alert("Admin", error.message);
+      }
+    }
+    void fetchAdmin();
+    return () => { active = false; };
+  }, []);
   async function verify(kind, id, status = "VERIFIED") { try { await api("/api/admin/verifications", { method: "PATCH", body: JSON.stringify({ kind, id, status }) }); await load(); } catch (error) { Alert.alert("Verification", error.message); } }
   if (!overview || !verifications) return <Loading />;
   const pendingStores = verifications.stores.filter((entry) => entry.store.status === "PENDING");

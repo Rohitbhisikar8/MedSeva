@@ -50,13 +50,12 @@ export function PharmacistDashboard({ name }: { name: string }) {
   });
   const { notify } = useToast();
 
-  const load = useCallback(async () => {
-    try {
-      const [storeData, orderData, inventoryData] = await Promise.all([
-        api<StoreType>("/api/stores/me"),
-        api<Order[]>("/api/orders"),
-        api<InventoryRecord[]>("/api/stores/inventory"),
-      ]);
+  const applyDashboardData = useCallback(
+    (
+      storeData: StoreType,
+      orderData: Order[],
+      inventoryData: InventoryRecord[],
+    ) => {
       setStore(storeData);
       setOrders(orderData);
       setInventory(inventoryData);
@@ -71,6 +70,18 @@ export function PharmacistDashboard({ name }: { name: string }) {
           ]),
         ),
       );
+    },
+    [],
+  );
+
+  const load = useCallback(async () => {
+    try {
+      const [storeData, orderData, inventoryData] = await Promise.all([
+        api<StoreType>("/api/stores/me"),
+        api<Order[]>("/api/orders"),
+        api<InventoryRecord[]>("/api/stores/inventory"),
+      ]);
+      applyDashboardData(storeData, orderData, inventoryData);
     } catch (caught) {
       notify(
         caught instanceof Error
@@ -81,13 +92,47 @@ export function PharmacistDashboard({ name }: { name: string }) {
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [applyDashboardData, notify]);
 
   useEffect(() => {
-    void load();
-    const interval = window.setInterval(() => void load(), 15000);
-    return () => window.clearInterval(interval);
-  }, [load]);
+    let active = true;
+
+    async function pollDashboard() {
+      try {
+        const [storeData, orderData, inventoryData] = await Promise.all([
+          api<StoreType>("/api/stores/me"),
+          api<Order[]>("/api/orders"),
+          api<InventoryRecord[]>("/api/stores/inventory"),
+        ]);
+        if (active) {
+          applyDashboardData(storeData, orderData, inventoryData);
+        }
+      } catch (caught) {
+        if (active) {
+          notify(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load pharmacy dashboard.",
+            "error",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void pollDashboard();
+    const interval = window.setInterval(() => {
+      void pollDashboard();
+    }, 15000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [applyDashboardData, notify]);
 
   const filteredOrders = useMemo(
     () =>

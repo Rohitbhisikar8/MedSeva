@@ -46,24 +46,39 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const emptyCart: CartState = { storeId: null, storeName: null, items: [] };
 
+function getInitialCart(): CartState {
+  if (typeof window === "undefined") return emptyCart;
+  try {
+    const stored = window.localStorage.getItem("medseva_cart");
+    if (!stored) return emptyCart;
+    const parsed = JSON.parse(stored) as CartState;
+    if (!parsed || !Array.isArray(parsed.items)) return emptyCart;
+    return {
+      storeId: parsed.storeId ?? null,
+      storeName: parsed.storeName ?? null,
+      items: parsed.items,
+    };
+  } catch {
+    try {
+      window.localStorage.removeItem("medseva_cart");
+    } catch {
+      // Ignore storage cleanup errors
+    }
+    return emptyCart;
+  }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartState>(emptyCart);
+  const [cart, setCart] = useState<CartState>(getInitialCart);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("medseva_cart");
-      if (stored) setCart(JSON.parse(stored) as CartState);
+      window.localStorage.setItem("medseva_cart", JSON.stringify(cart));
     } catch {
-      localStorage.removeItem("medseva_cart");
+      // Ignore storage write errors
     }
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (hydrated) localStorage.setItem("medseva_cart", JSON.stringify(cart));
-  }, [cart, hydrated]);
+  }, [cart]);
 
   const value = useMemo<CartContextValue>(() => {
     const subtotal = cart.items.reduce(
